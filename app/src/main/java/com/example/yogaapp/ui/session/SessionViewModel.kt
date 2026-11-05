@@ -100,9 +100,17 @@ class SessionViewModel @Inject constructor(
             val customDays = repository.observeCustomDays().first()
             val wlCount = settingsDataStore.weightLossPosesCount.first()
             val strCount = settingsDataStore.strengthPosesCount.first()
+            val strRounds = settingsDataStore.strengthRounds.first()
+            val strRoundRest = settingsDataStore.strengthRoundRestSec.first()
             val day = program?.days?.firstOrNull { it.id == dayId }
                 ?: customDays.firstOrNull { it.id == dayId }
-                ?: WorkoutBlocks.byId(dayId, weightLossCount = wlCount, strengthCount = strCount)
+                ?: WorkoutBlocks.byId(
+                    dayId,
+                    weightLossCount = wlCount,
+                    strengthExercisesPerRound = strCount,
+                    strengthRounds = strRounds,
+                    strengthRoundRestSec = strRoundRest,
+                )
             if (day == null) {
                 sessionActive = false
                 melodyPlayer.stop()
@@ -119,7 +127,10 @@ class SessionViewModel @Inject constructor(
                 WorkoutBlocks.STRENGTH_ID -> settingsDataStore.strengthDurationSec.first()
                 else -> settingsDataStore.globalDurationSec.first()
             }
-            val pauseBetween = settingsDataStore.pauseBetweenSec.first()
+            val pauseBetween = when (dayId) {
+                WorkoutBlocks.STRENGTH_ID -> settingsDataStore.strengthPauseBetweenSec.first()
+                else -> settingsDataStore.pauseBetweenSec.first()
+            }
             timer.start(
                 resolvedPoses,
                 globalDurationSec = blockDuration,

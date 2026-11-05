@@ -29,5 +29,10 @@ lint-baseline.xml
 # Temp melody downloads (not for commit raw)
 tools/melody-dl/
 
-# Session handoffs are optional local artifacts; keep tracked if committed intentionally
-# handoffs/
+# Local agent / QA artifacts
+tmp-ui-check/
+*.log
+tools/__pycache__/
+*.patch
+AGENT-RELEASE-TASK.md
+handoffs/

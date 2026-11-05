@@ -4,12 +4,12 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.PlaybackParams
 import android.media.ToneGenerator
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import com.example.yogaapp.data.datastore.AudioMode
+import com.example.yogaapp.data.datastore.PoseSpeechMode
 import com.example.yogaapp.data.datastore.SettingsDataStore
 import com.example.yogaapp.domain.model.YogaPose
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,8 +28,8 @@ import javax.inject.Singleton
  * ([AudioMode.Male1], [AudioMode.Male2], [AudioMode.Male3]).
  *
  * Chinese ROM compatibility (Xiaomi CN, HarmonyOS, OriginOS, ColorOS):
- *  1. Bundled offline Russian male voice (`assets/voice_ru/<id>.mp3`) with [PlaybackParams]
- *     pitch/speed shaping per selected male voice profile.
+ *  1. Bundled offline Russian male neural voice (`assets/voice_ru/<profile>/<id>.mp3`);
+ *     three profiles (male1/male2/male3) are pre-rendered at build time, not pitch-shifted at playback.
  *  2. Android [TextToSpeech] fallback with male Russian voice selection and pitch/rate tuning.
  */
 @Singleton
@@ -87,20 +87,28 @@ class TtsPoseAudioPlayer @Inject constructor(
     override suspend fun playDescription(pose: YogaPose) {
         val mode = settingsDataStore.audioMode.first()
         if (mode == AudioMode.Off) return
+        val speechMode = settingsDataStore.poseSpeechMode.first()
 
-        if (bundledRuVoice.playPose(pose, mode)) {
-            return
+        when (speechMode) {
+            PoseSpeechMode.NameOnly -> {
+                if (bundledRuVoice.playPoseName(pose, mode)) return
+                speakTts(mode, pose.ruName)
+            }
+            PoseSpeechMode.NameAndDescription -> {
+                if (bundledRuVoice.playPose(pose, mode)) return
+                if (mp3Pack.hasPose(pose.id)) {
+                    mp3Pack.playDescription(pose)
+                    return
+                }
+                speakTts(mode, "${pose.ruName}. ${pose.ruDescription}")
+            }
         }
+    }
 
-        if (mp3Pack.hasPose(pose.id)) {
-            mp3Pack.playDescription(pose)
-            return
-        }
-
+    private suspend fun speakTts(mode: AudioMode, text: String) {
         withContext(Dispatchers.Main) {
             val engine = tts ?: return@withContext
             ensureReady(engine, mode)
-            val text = "${pose.ruName}. ${pose.ruDescription}"
             val params = Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
             }
@@ -231,23 +239,32 @@ class TtsPoseAudioPlayer @Inject constructor(
 }
 
 /**
- * Plays bundled Russian male voice MP3s from `assets/voice_ru/` with 3 distinct male timbre
- * profiles ([AudioMode.Male1], [AudioMode.Male2], [AudioMode.Male3]) via [PlaybackParams].
+ * Plays bundled Russian male neural MP3s from `assets/voice_ru/<profile>/`.
  */
 @Singleton
 class BundledRuVoicePlayer @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    private val availableAssets: Set<String> by lazy {
-        runCatching { context.assets.list(VOICE_DIR)?.toSet().orEmpty() }.getOrDefault(emptySet())
+    private val assetsByProfile: Map<String, Set<String>> by lazy {
+        runCatching {
+            context.assets.list(VOICE_DIR)?.orEmpty()
+                ?.filter { it.isNotBlank() }
+                ?.associateWith { dir ->
+                    context.assets.list("$VOICE_DIR/$dir")?.toSet().orEmpty()
+                }
+                .orEmpty()
+        }.getOrDefault(emptyMap())
     }
 
     val hasBundledVoice: Boolean
-        get() = availableAssets.isNotEmpty()
+        get() = assetsByProfile.values.any { it.isNotEmpty() }
 
     private var currentPlayer: MediaPlayer? = null
 
     suspend fun playPose(pose: YogaPose, mode: AudioMode): Boolean {
+        if (mode == AudioMode.Off || mode.voiceAssetDir.isBlank()) return false
+        val available = assetsByProfile[mode.voiceAssetDir].orEmpty()
+        if (available.isEmpty()) return false
         val suffix = when {
             pose.ruName.endsWith("(справа)") -> "_right"
             pose.ruName.endsWith("(слева)") -> "_left"
@@ -256,20 +273,40 @@ class BundledRuVoicePlayer @Inject constructor(
         val preferred = "${pose.id}$suffix.mp3"
         val fallback = "${pose.id}.mp3"
         val fileName = when {
-            preferred in availableAssets -> preferred
-            fallback in availableAssets -> fallback
+            preferred in available -> preferred
+            fallback in available -> fallback
             else -> return false
         }
-        return playAsset("$VOICE_DIR/$fileName", mode)
+        return playAsset("$VOICE_DIR/${mode.voiceAssetDir}/$fileName")
+    }
+
+    /** Короткий клип «только название», если есть `{id}_name.mp3` в assets. */
+    suspend fun playPoseName(pose: YogaPose, mode: AudioMode): Boolean {
+        if (mode == AudioMode.Off || mode.voiceAssetDir.isBlank()) return false
+        val available = assetsByProfile[mode.voiceAssetDir].orEmpty()
+        if (available.isEmpty()) return false
+        val sideSuffix = when {
+            pose.ruName.endsWith("(справа)") -> "_right"
+            pose.ruName.endsWith("(слева)") -> "_left"
+            else -> ""
+        }
+        val candidates = listOf(
+            "${pose.id}${sideSuffix}_name.mp3",
+            "${pose.id}_name.mp3",
+        )
+        val fileName = candidates.firstOrNull { it in available } ?: return false
+        return playAsset("$VOICE_DIR/${mode.voiceAssetDir}/$fileName")
     }
 
     suspend fun playCountdown(secondsLeft: Int, mode: AudioMode): Boolean {
+        if (mode == AudioMode.Off || mode.voiceAssetDir.isBlank()) return false
+        val available = assetsByProfile[mode.voiceAssetDir].orEmpty()
         val fileName = "count_$secondsLeft.mp3"
-        if (fileName !in availableAssets) return false
-        return playAsset("$VOICE_DIR/$fileName", mode)
+        if (fileName !in available) return false
+        return playAsset("$VOICE_DIR/${mode.voiceAssetDir}/$fileName")
     }
 
-    private suspend fun playAsset(assetPath: String, mode: AudioMode): Boolean = withContext(Dispatchers.Main) {
+    private suspend fun playAsset(assetPath: String): Boolean = withContext(Dispatchers.Main) {
         stop()
         runCatching {
             val afd = context.assets.openFd(assetPath)
@@ -287,11 +324,6 @@ class BundledRuVoicePlayer @Inject constructor(
                     if (currentPlayer === it) currentPlayer = null
                 }
                 prepare()
-                runCatching {
-                    playbackParams = PlaybackParams()
-                        .setPitch(mode.bundledPitch)
-                        .setSpeed(mode.bundledSpeed)
-                }.onFailure { Timber.w(it, "PlaybackParams unsupported on this device") }
                 start()
             }
             currentPlayer = mp

@@ -53,9 +53,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.yogaapp.BuildConfig
 import com.example.yogaapp.R
+import com.example.yogaapp.data.datastore.AudioMode
+import com.example.yogaapp.data.datastore.PoseSpeechMode
+import com.example.yogaapp.data.datastore.SettingsDataStore
+import com.example.yogaapp.domain.model.WorkoutBlocks
 import com.example.yogaapp.data.audio.ExternalMusicLauncher
 import com.example.yogaapp.data.audio.PracticeMelody
-import com.example.yogaapp.data.datastore.AudioMode
 import com.example.yogaapp.data.datastore.ThemeMode
 import com.example.yogaapp.domain.model.YogaRules
 import com.example.yogaapp.ui.components.CounterSettingRow
@@ -143,6 +146,16 @@ fun SettingsScreen(
             )
             if (state.audioMode != AudioMode.Off) {
                 AudioModeRow(current = state.audioMode, onSelect = viewModel::setAudioMode)
+                Text(
+                    text = stringResource(R.string.settings_pose_speech_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+                PoseSpeechModeRow(
+                    current = state.poseSpeechMode,
+                    onSelect = viewModel::setPoseSpeechMode,
+                )
             }
             HorizontalDivider()
             SectionHeader(stringResource(R.string.settings_section_melody))
@@ -216,13 +229,22 @@ fun SettingsScreen(
             HorizontalDivider()
             SectionHeader(stringResource(R.string.block_strength_title))
             CounterSettingRow(
-                title = stringResource(R.string.settings_block_poses_count),
-                subtitle = stringResource(R.string.settings_block_poses_value, state.strengthPosesCount),
+                title = stringResource(R.string.settings_strength_per_round),
+                subtitle = stringResource(R.string.settings_strength_per_round_value, state.strengthPosesCount),
                 value = state.strengthPosesCount,
                 onValueChange = viewModel::setStrengthPosesCount,
-                valueRange = YogaRules.MIN_POSES_PER_DAY..YogaRules.MAX_POSES_PER_DAY,
+                valueRange = SettingsDataStore.MIN_STRENGTH_PER_ROUND..SettingsDataStore.MAX_STRENGTH_PER_ROUND,
                 step = 1,
                 valueText = "${state.strengthPosesCount}",
+            )
+            CounterSettingRow(
+                title = stringResource(R.string.settings_strength_rounds),
+                subtitle = stringResource(R.string.settings_strength_rounds_value, state.strengthRounds),
+                value = state.strengthRounds,
+                onValueChange = viewModel::setStrengthRounds,
+                valueRange = SettingsDataStore.MIN_STRENGTH_ROUNDS..SettingsDataStore.MAX_STRENGTH_ROUNDS,
+                step = 1,
+                valueText = "${state.strengthRounds}",
             )
             CounterSettingRow(
                 title = stringResource(R.string.settings_global_duration),
@@ -232,6 +254,24 @@ fun SettingsScreen(
                 valueRange = YogaRules.MIN_DURATION_SEC..YogaRules.MAX_DURATION_SEC,
                 step = 5,
                 valueText = "${state.strengthDurationSec} с",
+            )
+            CounterSettingRow(
+                title = stringResource(R.string.settings_strength_pause),
+                subtitle = stringResource(R.string.settings_strength_pause_value, state.strengthPauseBetweenSec),
+                value = state.strengthPauseBetweenSec,
+                onValueChange = viewModel::setStrengthPauseBetween,
+                valueRange = SettingsDataStore.MIN_STRENGTH_PAUSE_SEC..SettingsDataStore.MAX_STRENGTH_PAUSE_SEC,
+                step = 5,
+                valueText = "${state.strengthPauseBetweenSec} с",
+            )
+            CounterSettingRow(
+                title = stringResource(R.string.settings_strength_round_rest),
+                subtitle = stringResource(R.string.settings_strength_round_rest_value, state.strengthRoundRestSec),
+                value = state.strengthRoundRestSec,
+                onValueChange = viewModel::setStrengthRoundRest,
+                valueRange = SettingsDataStore.MIN_STRENGTH_ROUND_REST_SEC..SettingsDataStore.MAX_STRENGTH_ROUND_REST_SEC,
+                step = 15,
+                valueText = "${state.strengthRoundRestSec} с",
             )
 
             // ── Общая пауза между упражнениями ──────────────────────────────────
@@ -394,6 +434,30 @@ private fun MelodyRow(current: PracticeMelody, onSelect: (PracticeMelody) -> Uni
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = current == melody, onClick = { onSelect(melody) })
+            Text(label, modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun PoseSpeechModeRow(current: PoseSpeechMode, onSelect: (PoseSpeechMode) -> Unit) {
+    val options = listOf(
+        PoseSpeechMode.NameOnly to R.string.settings_pose_speech_name_only,
+        PoseSpeechMode.NameAndDescription to R.string.settings_pose_speech_name_and_desc,
+    )
+    options.forEach { (mode, labelRes) ->
+        val label = stringResource(labelRes)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    role = Role.RadioButton
+                    contentDescription = label
+                }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = current == mode, onClick = { onSelect(mode) })
             Text(label, modifier = Modifier.padding(start = 8.dp))
         }
     }

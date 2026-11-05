@@ -3,6 +3,8 @@ package com.example.yogaapp.ui.day
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Delete
@@ -48,6 +49,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.yogaapp.ui.components.IntCounter
 import com.example.yogaapp.R
+import com.example.yogaapp.domain.model.WorkoutBlocks
 import com.example.yogaapp.domain.model.DayPoseEntry
 import com.example.yogaapp.domain.model.PoseSide
 import com.example.yogaapp.domain.model.YogaPose
@@ -167,6 +169,25 @@ private fun DayContent(
 ) {
     val listState = rememberLazyListState()
     Column(modifier = modifier.fillMaxSize()) {
+        if (state.day.id == WorkoutBlocks.STRENGTH_ID) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.strength_warmup_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.strength_structure_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         Text(
             text = stringResource(R.string.day_drag_to_reorder),
             style = MaterialTheme.typography.labelMedium,
@@ -206,6 +227,7 @@ private fun PoseCard(
     onDelete: () -> Unit,
 ) {
     val cd = stringResource(R.string.cd_pose_card_template, pose.ruName)
+    val reorderCd = stringResource(R.string.cd_reorder)
     val currentDuration = entry.durationOverrideSec ?: globalDurationSec
     Card(
         modifier = Modifier
@@ -227,12 +249,21 @@ private fun PoseCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.DragHandle,
-                    contentDescription = stringResource(R.string.cd_reorder),
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(24.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .semantics { contentDescription = reorderCd },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.outline,
+                                shape = CircleShape,
+                            ),
+                    )
+                }
                 PoseFigure(
                     pose = pose,
                     size = 48.dp,

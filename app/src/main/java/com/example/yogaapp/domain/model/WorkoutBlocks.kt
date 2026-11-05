@@ -33,10 +33,16 @@ object WorkoutBlocks {
     fun byId(
         id: String,
         weightLossCount: Int = SettingsDataStore.DEFAULT_WEIGHT_LOSS_POSES,
-        strengthCount: Int = SettingsDataStore.DEFAULT_STRENGTH_POSES,
+        strengthExercisesPerRound: Int = SettingsDataStore.DEFAULT_STRENGTH_POSES,
+        strengthRounds: Int = SettingsDataStore.DEFAULT_STRENGTH_ROUNDS,
+        strengthRoundRestSec: Int = SettingsDataStore.DEFAULT_STRENGTH_ROUND_REST_SEC,
     ): YogaDay? = when (id) {
         WEIGHT_LOSS_ID -> weightLossDay(weightLossCount)
-        STRENGTH_ID -> strengthDay(strengthCount)
+        STRENGTH_ID -> strengthDay(
+            exercisesPerRound = strengthExercisesPerRound,
+            rounds = strengthRounds,
+            roundRestSec = strengthRoundRestSec,
+        )
         else -> null
     }
 
@@ -56,18 +62,50 @@ object WorkoutBlocks {
         )
     }
 
+    /**
+     * Силовой блок: [exercisesPerRound] упражнений × [rounds] круга.
+     * Между кругами — слот [StrengthLibrary.ROUND_REST_ID] с длительностью [roundRestSec].
+     */
     fun strengthDay(
-        posesCount: Int = SettingsDataStore.DEFAULT_STRENGTH_POSES,
+        exercisesPerRound: Int = SettingsDataStore.DEFAULT_STRENGTH_POSES,
+        rounds: Int = SettingsDataStore.DEFAULT_STRENGTH_ROUNDS,
+        roundRestSec: Int = SettingsDataStore.DEFAULT_STRENGTH_ROUND_REST_SEC,
     ): YogaDay {
-        val base = StrengthLibrary.all
-        val allEntries = YogaRules.toDayEntries(base)
-        val count = posesCount.coerceIn(YogaRules.MIN_POSES_PER_DAY, YogaRules.MAX_POSES_PER_DAY)
-        val entries = sliceOrRepeatEntries(allEntries, count, keepLast = false)
+        val perRound = exercisesPerRound.coerceIn(
+            SettingsDataStore.MIN_STRENGTH_PER_ROUND,
+            StrengthLibrary.EXERCISES_PER_ROUND_MAX,
+        )
+        val roundCount = rounds.coerceIn(
+            SettingsDataStore.MIN_STRENGTH_ROUNDS,
+            SettingsDataStore.MAX_STRENGTH_ROUNDS,
+        )
+        val restSec = roundRestSec.coerceIn(
+            SettingsDataStore.MIN_STRENGTH_ROUND_REST_SEC,
+            SettingsDataStore.MAX_STRENGTH_ROUND_REST_SEC,
+        )
+        val roundTemplate = YogaRules.toDayEntries(
+            StrengthLibrary.workoutExercises.take(perRound),
+        )
+        val built = buildList {
+            repeat(roundCount) { roundIndex ->
+                if (roundIndex > 0) {
+                    add(
+                        DayPoseEntry(
+                            poseId = StrengthLibrary.ROUND_REST_ID,
+                            orderIndex = 0,
+                            durationOverrideSec = restSec,
+                            side = PoseSide.None,
+                        ),
+                    )
+                }
+                addAll(roundTemplate)
+            }
+        }.mapIndexed { idx, e -> e.copy(orderIndex = idx) }
         return YogaDay(
             id = STRENGTH_ID,
             dayNumber = 0,
             title = "Силовой блок",
-            poses = entries,
+            poses = built,
             isCustom = true,
         )
     }

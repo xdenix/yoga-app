@@ -1,151 +1,100 @@
 package com.example.yogaapp.domain.model
 
 /**
- * Силовой блок — 15 упражнений; фото в `assets/poses/{id}.jpg` в стиле основных поз йоги.
- * Не входят в выборку 30-дневного йога-плана ([PoseLibrary.forLevel]), только в [WorkoutBlocks].
+ * Силовой блок — 6 базовых упражнений + служебная пауза между кругами.
+ * Фото: `assets/poses/{id}.jpg`.
  */
 object StrengthLibrary {
 
-    val all: List<YogaPose> = listOf(
+    const val EXERCISES_PER_ROUND_MAX = 6
+    const val ROUND_REST_ID = "str_round_rest"
+
+    /** Упражнения одного круга (фиксированный порядок). */
+    val workoutExercises: List<YogaPose> = listOf(
         strength(
             id = "str_squat",
             ru = "Приседания",
             en = "Bodyweight Squat",
-            ruDesc = "Стопы на ширине плеч. Опускайте таз назад и вниз, колени над стопами. Спина прямая, грудь вперёд. Выпрямитесь в исходное положение.",
-            enDesc = "Feet hip-width. Sit hips back and down, knees tracking over toes. Keep chest lifted, then stand tall.",
+            ruDesc = "Мышцы: ягодицы, квадрицепсы, задняя поверхность бедра, кор. " +
+                "Стопы на ширине плеч, носки слегка наружу. Отводите таз назад, как на стул, " +
+                "спина прямая. Колени по линии носков, пятки на полу.",
+            enDesc = "Glutes, quads, hamstrings, core. Feet shoulder-width, toes slightly out. " +
+                "Sit hips back, chest up, knees track toes, heels down.",
             duration = 40,
             spec = PoseSpec(0f, 0f, 20f, 70f, 0f, 0f),
-        ),
-        strength(
-            id = "str_lunge",
-            ru = "Выпады",
-            en = "Forward Lunge",
-            ruDesc = "Шагните одной ногой вперёд. Опустите заднее колено к полу, переднее под углом около 90°. Оттолкнитесь передней ногой и смените сторону.",
-            enDesc = "Step one foot forward. Lower the back knee toward the floor; front knee near 90°. Drive through the front heel and switch sides.",
-            duration = 40,
-            bilateral = true,
-            spec = PoseSpec(0f, 15f, 10f, 80f, 0f, 0f),
         ),
         strength(
             id = "str_pushup",
             ru = "Отжимания",
             en = "Push-Up",
-            ruDesc = "Упор лёжа, тело в одну линию. Согните локти, грудь к полу, затем выжмите вверх. Можно с коленей.",
-            enDesc = "High plank, body in one line. Bend elbows to lower the chest, then press up. Knees down if needed.",
+            ruDesc = "Мышцы: грудь, плечи, трицепсы. Упор лёжа, тело — прямая линия. " +
+                "Локти сгибайте контролируемо, поясницу не прогибайте. " +
+                "Если сложно — опора на стол или стену.",
+            enDesc = "Chest, shoulders, triceps. Straight line from head to heels. " +
+                "Control the elbows; incline on a table or wall if needed.",
             duration = 40,
             spec = PoseSpec(90f, 0f, 0f, 0f, 0f, 90f),
+        ),
+        strength(
+            id = "str_glute_bridge",
+            ru = "Ягодичный мостик",
+            en = "Glute Bridge",
+            ruDesc = "Мышцы: ягодицы, бицепс бедра. Лёжа на спине, ноги согнуты, стопы на полу. " +
+                "Поднимайте таз усилием ягодиц — линия от плеч до колен. " +
+                "Вверху не прогибайте поясницу, дышите ровно.",
+            enDesc = "Glutes and hamstrings. Lift hips by squeezing glutes; " +
+                "shoulders to knees in one line. Avoid arching the low back.",
+            duration = 40,
+            spec = PoseSpec(200f, 0f, 0f, 90f, 0f, 0f),
+        ),
+        strength(
+            id = "str_lunge",
+            ru = "Выпады назад",
+            en = "Reverse Lunge",
+            ruDesc = "Мышцы: ноги, ягодицы, стабилизаторы. Шаг назад, плавно опуститесь, " +
+                "корпус прямой. Передняя стопа на полу, колено вдоль носка. Смените ногу.",
+            enDesc = "Legs, glutes, stabilizers. Step back, lower with a tall torso; " +
+                "front foot flat, knee over toes. Switch legs.",
+            duration = 40,
+            bilateral = true,
+            spec = PoseSpec(0f, 15f, 10f, 80f, 0f, 0f),
         ),
         strength(
             id = "str_plank",
             ru = "Планка",
             en = "Plank Hold",
-            ruDesc = "Упор на предплечья или ладони. Корпус прямой, живот подтянут, не провисайте в пояснице. Дышите ровно.",
-            enDesc = "Forearm or high plank. Keep a long spine, brace the core, breathe steadily.",
-            duration = 45,
+            ruDesc = "Мышцы: пресс, кор, спина. Упор лёжа, тело — прямая линия. " +
+                "Не проваливайте поясницу, живот слегка подтяните. " +
+                "Начните с 10–20 секунд, постепенно увеличивайте.",
+            enDesc = "Core and back. Long spine in plank; brace the belly. " +
+                "Start with 10–20 seconds and build up.",
+            duration = 30,
             spec = PoseSpec(90f, 0f, 0f, 0f, 0f, 90f),
         ),
         strength(
-            id = "str_glute_bridge",
-            ru = "Ягодичный мост",
-            en = "Glute Bridge",
-            ruDesc = "Лёжа на спине, стопы у таза. Поднимите таз вверх, сожмите ягодицы наверху, медленно опуститесь.",
-            enDesc = "Lie on your back, feet near hips. Lift the pelvis, squeeze glutes at the top, lower with control.",
-            duration = 40,
-            spec = PoseSpec(200f, 0f, 0f, 90f, 0f, 0f),
-        ),
-        strength(
-            id = "str_deadlift",
-            ru = "Наклон с прямой спиной",
-            en = "Romanian Deadlift (bodyweight)",
-            ruDesc = "Стопы на ширине бёдер. С мягкими коленями отведите таз назад, корпус наклоняется вперёд, спина нейтральна. Вернитесь вверх за счёт ягодиц.",
-            enDesc = "Soft knees, hinge at the hips with a neutral spine, then drive hips forward to stand.",
-            duration = 40,
-            spec = PoseSpec(45f, 0f, 10f, 10f, 20f, 0f),
-        ),
-        strength(
-            id = "str_mountain_climber",
-            ru = "Скалолаз",
-            en = "Mountain Climbers",
-            ruDesc = "Из планки поочерёдно подтягивайте колени к груди в темпе. Плечи над запястьями, корпус стабилен.",
-            enDesc = "From plank, drive knees toward the chest alternately. Keep shoulders over wrists.",
-            duration = 40,
-            spec = PoseSpec(90f, 20f, 30f, 60f, 0f, 0f),
-        ),
-        strength(
-            id = "str_burpee",
-            ru = "Бёрпи",
-            en = "Burpee",
-            ruDesc = "Присед → упор лёжа → отжимание (по желанию) → прыжок вверх. Дышите и сохраняйте контроль.",
-            enDesc = "Squat, plant hands, jump to plank, optional push-up, jump feet in and leap up.",
-            duration = 35,
-            spec = PoseSpec(20f, 0f, 20f, 70f, 0f, 0f, armsOverhead = true),
-        ),
-        strength(
-            id = "str_superman",
-            ru = "Супермен",
-            en = "Superman",
-            ruDesc = "Лёжа на животе, одновременно поднимите руки и ноги. Задержитесь, опуститесь с контролем.",
-            enDesc = "Lie face-down; lift arms and legs together, hold briefly, lower slowly.",
-            duration = 35,
-            spec = PoseSpec(180f, 20f, 20f, 0f, 40f, 0f, armsOverhead = true),
-        ),
-        strength(
-            id = "str_side_plank",
-            ru = "Боковая планка",
-            en = "Side Plank",
-            ruDesc = "На одном предплечье или ладони, тело боком в линию. Таз не провисает. Смените сторону.",
-            enDesc = "Stack feet, press through one forearm/hand, lift hips into a side line. Switch sides.",
-            duration = 35,
-            bilateral = true,
-            spec = PoseSpec(90f, 0f, 0f, 0f, 90f, 0f),
-        ),
-        strength(
-            id = "str_calf_raise",
-            ru = "Подъёмы на носки",
-            en = "Calf Raises",
-            ruDesc = "Стоя, поднимитесь на носки, задержитесь, медленно опуститесь. Можно у опоры.",
-            enDesc = "Stand tall, rise onto the balls of the feet, pause, lower slowly. Use a wall if needed.",
-            duration = 35,
-            spec = PoseSpec(0f, 0f, 0f, 10f, 0f, 0f),
-        ),
-        strength(
-            id = "str_wall_sit",
-            ru = "Стульчик у стены",
-            en = "Wall Sit",
-            ruDesc = "Спина к стене, опуститесь до угла ~90° в коленях. Удерживайте, дышите.",
-            enDesc = "Back against the wall, slide down to about 90° at the knees and hold.",
-            duration = 45,
-            spec = PoseSpec(0f, 0f, 0f, 90f, 0f, 0f),
-        ),
-        strength(
-            id = "str_bicycle",
-            ru = "Велосипед",
-            en = "Bicycle Crunch",
-            ruDesc = "Лёжа на спине, локоть к противоположному колену поочерёдно. Поясница прижата к полу.",
-            enDesc = "Alternate elbow to opposite knee; keep the low back pressed down.",
+            id = "str_crunch",
+            ru = "Пресс",
+            en = "Crunch",
+            ruDesc = "Мышцы: прямой и косые мышцы живота. Лёжа на спине, стопы на полу. " +
+                "Поднимайте лопатки, не тяните шею руками. Выдох на подъёме.",
+            enDesc = "Abdominals. Feet on the floor; lift shoulder blades, don't pull the neck. Exhale on the crunch.",
             duration = 40,
             spec = PoseSpec(270f, 40f, 40f, 60f, 40f, 40f),
         ),
-        strength(
-            id = "str_bird_dog",
-            ru = "Птица-собака",
-            en = "Bird-Dog",
-            ruDesc = "На четвереньках вытяните противоположные руку и ногу. Стабильный таз, затем смена стороны.",
-            enDesc = "From all fours, reach opposite arm and leg long; keep hips level, then switch.",
-            duration = 40,
-            bilateral = true,
-            spec = PoseSpec(90f, 0f, 0f, 0f, 0f, 0f, armsOverhead = true),
-        ),
-        strength(
-            id = "str_tricep_dip",
-            ru = "Обратные отжимания",
-            en = "Tricep Bench Dip",
-            ruDesc = "Руки на устойчивой опоре сзади, ноги вперёд. Согните локти, опустите таз, выжмите вверх.",
-            enDesc = "Hands on a sturdy edge behind you; bend elbows to lower, then press up.",
-            duration = 35,
-            spec = PoseSpec(10f, 0f, 0f, 60f, 20f, 90f),
-        ),
     )
+
+    private val roundRest: YogaPose = strength(
+        id = ROUND_REST_ID,
+        ru = "Отдых между кругами",
+        en = "Rest between rounds",
+        ruDesc = "Восстановите дыхание, выпейте воды. Следующий круг через минуту–две.",
+        enDesc = "Catch your breath. Next round in one to two minutes.",
+        duration = 90,
+        spec = PoseSpec(180f, 0f, 0f, 0f, 0f, 0f),
+    )
+
+    /** Полный каталог для Room / lookup (включая паузу между кругами). */
+    val all: List<YogaPose> = workoutExercises + roundRest
 
     fun byId(id: String): YogaPose? = all.firstOrNull { it.id == id }
 

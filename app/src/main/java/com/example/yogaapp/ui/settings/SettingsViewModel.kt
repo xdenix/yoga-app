@@ -7,6 +7,7 @@ import com.example.yogaapp.data.audio.PoseAudioPlayer
 import com.example.yogaapp.data.audio.PracticeMelody
 import com.example.yogaapp.data.audio.PracticeMelodyPlayer
 import com.example.yogaapp.data.datastore.AudioMode
+import com.example.yogaapp.data.datastore.PoseSpeechMode
 import com.example.yogaapp.data.datastore.SettingsDataStore
 import com.example.yogaapp.data.datastore.ThemeMode
 import com.example.yogaapp.domain.model.YogaRules
@@ -43,6 +44,7 @@ class SettingsViewModel @Inject constructor(
         val themeMode: ThemeMode,
         val dynamicColor: Boolean,
         val audioMode: AudioMode,
+        val poseSpeechMode: PoseSpeechMode,
         val melody: PracticeMelody,
         val customUri: String?,
     )
@@ -54,17 +56,33 @@ class SettingsViewModel @Inject constructor(
         val weightLossDurationSec: Int,
         val strengthPosesCount: Int,
         val strengthDurationSec: Int,
+        val strengthRounds: Int,
+        val strengthRoundRestSec: Int,
+        val strengthPauseBetweenSec: Int,
         val pauseBetweenSec: Int,
     )
 
     private val coreFlow = combine(
-        settingsDataStore.themeMode,
-        settingsDataStore.dynamicColor,
-        settingsDataStore.audioMode,
-        settingsDataStore.practiceMelody,
+        combine(
+            settingsDataStore.themeMode,
+            settingsDataStore.dynamicColor,
+            settingsDataStore.audioMode,
+            settingsDataStore.poseSpeechMode,
+            settingsDataStore.practiceMelody,
+        ) { themeMode, dynamicColor, audioMode, poseSpeechMode, melody ->
+            arrayOf(themeMode, dynamicColor, audioMode, poseSpeechMode, melody)
+        },
         settingsDataStore.customMusicUri,
-    ) { themeMode, dynamicColor, audioMode, melody, customUri ->
-        CoreSettings(themeMode, dynamicColor, audioMode, melody, customUri)
+    ) { core, customUri ->
+        @Suppress("UNCHECKED_CAST")
+        CoreSettings(
+            themeMode = core[0] as ThemeMode,
+            dynamicColor = core[1] as Boolean,
+            audioMode = core[2] as AudioMode,
+            poseSpeechMode = core[3] as PoseSpeechMode,
+            melody = core[4] as PracticeMelody,
+            customUri = customUri,
+        )
     }
 
     private val blocksFlow = combine(
@@ -76,17 +94,27 @@ class SettingsViewModel @Inject constructor(
         ) { pCount, pDur, wlCount, wlDur ->
             intArrayOf(pCount, pDur, wlCount, wlDur)
         },
-        settingsDataStore.strengthPosesCount,
-        settingsDataStore.strengthDurationSec,
+        combine(
+            settingsDataStore.strengthPosesCount,
+            settingsDataStore.strengthDurationSec,
+            settingsDataStore.strengthRounds,
+            settingsDataStore.strengthRoundRestSec,
+            settingsDataStore.strengthPauseBetweenSec,
+        ) { strCount, strDur, strRounds, strRoundRest, strPause ->
+            intArrayOf(strCount, strDur, strRounds, strRoundRest, strPause)
+        },
         settingsDataStore.pauseBetweenSec,
-    ) { firstFour, strCount, strDur, pauseBetween ->
+    ) { firstFour, strengthFive, pauseBetween ->
         BlockSettings(
             posesPerDay = firstFour[0],
             globalDurationSec = firstFour[1],
             weightLossPosesCount = firstFour[2],
             weightLossDurationSec = firstFour[3],
-            strengthPosesCount = strCount,
-            strengthDurationSec = strDur,
+            strengthPosesCount = strengthFive[0],
+            strengthDurationSec = strengthFive[1],
+            strengthRounds = strengthFive[2],
+            strengthRoundRestSec = strengthFive[3],
+            strengthPauseBetweenSec = strengthFive[4],
             pauseBetweenSec = pauseBetween,
         )
     }
@@ -99,12 +127,16 @@ class SettingsViewModel @Inject constructor(
             themeMode = core.themeMode,
             dynamicColor = core.dynamicColor,
             audioMode = core.audioMode,
+            poseSpeechMode = core.poseSpeechMode,
             posesPerDay = blocks.posesPerDay,
             globalDurationSec = blocks.globalDurationSec,
             weightLossPosesCount = blocks.weightLossPosesCount,
             weightLossDurationSec = blocks.weightLossDurationSec,
             strengthPosesCount = blocks.strengthPosesCount,
             strengthDurationSec = blocks.strengthDurationSec,
+            strengthRounds = blocks.strengthRounds,
+            strengthRoundRestSec = blocks.strengthRoundRestSec,
+            strengthPauseBetweenSec = blocks.strengthPauseBetweenSec,
             pauseBetweenSec = blocks.pauseBetweenSec,
             hasAudioPack = audioPlayer.hasAudioPack,
             melody = core.melody,
@@ -133,11 +165,26 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsDataStore.setAudioMode(mode)
             if (mode != AudioMode.Off) {
-                audioPlayer.speakCountdown(5)
+                previewPoseSpeech()
             } else {
                 audioPlayer.stop()
             }
         }
+    }
+
+    fun setPoseSpeechMode(mode: PoseSpeechMode) {
+        viewModelScope.launch {
+            settingsDataStore.setPoseSpeechMode(mode)
+            if (settingsDataStore.audioMode.first() != AudioMode.Off) {
+                previewPoseSpeech()
+            }
+        }
+    }
+
+    private suspend fun previewPoseSpeech() {
+        val sample = com.example.yogaapp.domain.model.StrengthLibrary.workoutExercises.firstOrNull()
+            ?: return
+        audioPlayer.playDescription(sample)
     }
 
     /** Toggles pose narration independently from background music. */
@@ -183,6 +230,18 @@ class SettingsViewModel @Inject constructor(
 
     fun setStrengthDuration(sec: Int) {
         viewModelScope.launch { settingsDataStore.setStrengthDuration(sec) }
+    }
+
+    fun setStrengthRounds(rounds: Int) {
+        viewModelScope.launch { settingsDataStore.setStrengthRounds(rounds) }
+    }
+
+    fun setStrengthRoundRest(sec: Int) {
+        viewModelScope.launch { settingsDataStore.setStrengthRoundRest(sec) }
+    }
+
+    fun setStrengthPauseBetween(sec: Int) {
+        viewModelScope.launch { settingsDataStore.setStrengthPauseBetween(sec) }
     }
 
     fun setPauseBetweenSec(sec: Int) {
@@ -277,12 +336,16 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DustyRose,
     val dynamicColor: Boolean = false,
     val audioMode: AudioMode = AudioMode.Male1,
+    val poseSpeechMode: PoseSpeechMode = PoseSpeechMode.NameAndDescription,
     val posesPerDay: Int = YogaRules.DEFAULT_POSES_PER_DAY,
     val globalDurationSec: Int = YogaRules.DEFAULT_GLOBAL_DURATION_SEC,
     val weightLossPosesCount: Int = SettingsDataStore.DEFAULT_WEIGHT_LOSS_POSES,
     val weightLossDurationSec: Int = SettingsDataStore.DEFAULT_WEIGHT_LOSS_DURATION,
     val strengthPosesCount: Int = SettingsDataStore.DEFAULT_STRENGTH_POSES,
     val strengthDurationSec: Int = SettingsDataStore.DEFAULT_STRENGTH_DURATION,
+    val strengthRounds: Int = SettingsDataStore.DEFAULT_STRENGTH_ROUNDS,
+    val strengthRoundRestSec: Int = SettingsDataStore.DEFAULT_STRENGTH_ROUND_REST_SEC,
+    val strengthPauseBetweenSec: Int = SettingsDataStore.DEFAULT_STRENGTH_PAUSE_SEC,
     val pauseBetweenSec: Int = YogaRules.DEFAULT_PAUSE_BETWEEN_SEC,
     val hasAudioPack: Boolean = false,
     val melody: PracticeMelody = PracticeMelody.BuiltIn,

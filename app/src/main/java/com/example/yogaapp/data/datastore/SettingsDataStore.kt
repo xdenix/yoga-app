@@ -26,6 +26,7 @@ import javax.inject.Singleton
  *  - onboardingShown: flag set after the user picks a level on first launch
  *  - chosenLevel: Beginner / Intermediate / Advanced (drives program generation)
  *  - audioMode: Off / Male1 / Male2 / Male3 (default: Male1)
+ *  - poseSpeechMode: name only vs name + description (default: NameAndDescription)
  *  - customMusicUri: content:// URI for [PracticeMelody.FromFile]
  *  - Block 1 (30-day program): posesPerDay + globalDurationSec
  *  - Block 2 (Weight-loss yoga): weightLossPosesCount + weightLossDurationSec
@@ -65,6 +66,10 @@ class SettingsDataStore @Inject constructor(
         AudioMode.fromStored(p[KEY_AUDIO_MODE])
     }
 
+    val poseSpeechMode: Flow<PoseSpeechMode> = store.data.map { p ->
+        PoseSpeechMode.fromStored(p[KEY_POSE_SPEECH_MODE])
+    }
+
     /** Block 1 (30-day plan): exercise duration in seconds. */
     val globalDurationSec: Flow<Int> = store.data.map { p ->
         (p[KEY_GLOBAL_DURATION] ?: DEFAULT_GLOBAL_DURATION).coerceIn(MIN_DURATION, MAX_DURATION)
@@ -91,13 +96,31 @@ class SettingsDataStore @Inject constructor(
     /** Block 3 (Strength): exercises count. */
     val strengthPosesCount: Flow<Int> = store.data.map { p ->
         (p[KEY_STRENGTH_POSES] ?: DEFAULT_STRENGTH_POSES)
-            .coerceIn(YogaRules.MIN_POSES_PER_DAY, YogaRules.MAX_POSES_PER_DAY)
+            .coerceIn(MIN_STRENGTH_PER_ROUND, MAX_STRENGTH_PER_ROUND)
     }
 
     /** Block 3 (Strength): exercise duration in seconds. */
     val strengthDurationSec: Flow<Int> = store.data.map { p ->
         (p[KEY_STRENGTH_DURATION] ?: DEFAULT_STRENGTH_DURATION)
             .coerceIn(MIN_DURATION, MAX_DURATION)
+    }
+
+    /** Block 3: rounds (2–3) of the exercise set. */
+    val strengthRounds: Flow<Int> = store.data.map { p ->
+        (p[KEY_STRENGTH_ROUNDS] ?: DEFAULT_STRENGTH_ROUNDS)
+            .coerceIn(MIN_STRENGTH_ROUNDS, MAX_STRENGTH_ROUNDS)
+    }
+
+    /** Block 3: rest between rounds (seconds). */
+    val strengthRoundRestSec: Flow<Int> = store.data.map { p ->
+        (p[KEY_STRENGTH_ROUND_REST] ?: DEFAULT_STRENGTH_ROUND_REST_SEC)
+            .coerceIn(MIN_STRENGTH_ROUND_REST_SEC, MAX_STRENGTH_ROUND_REST_SEC)
+    }
+
+    /** Block 3: rest between exercises in a round (seconds). */
+    val strengthPauseBetweenSec: Flow<Int> = store.data.map { p ->
+        (p[KEY_STRENGTH_PAUSE] ?: DEFAULT_STRENGTH_PAUSE_SEC)
+            .coerceIn(MIN_STRENGTH_PAUSE_SEC, MAX_STRENGTH_PAUSE_SEC)
     }
 
     val pauseBetweenSec: Flow<Int> = store.data.map { p ->
@@ -135,6 +158,10 @@ class SettingsDataStore @Inject constructor(
         store.edit { it[KEY_AUDIO_MODE] = mode.name }
     }
 
+    suspend fun setPoseSpeechMode(mode: PoseSpeechMode) {
+        store.edit { it[KEY_POSE_SPEECH_MODE] = mode.name }
+    }
+
     suspend fun setGlobalDuration(sec: Int) {
         store.edit { it[KEY_GLOBAL_DURATION] = sec.coerceIn(MIN_DURATION, MAX_DURATION) }
     }
@@ -163,15 +190,33 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setStrengthPosesCount(count: Int) {
         store.edit {
-            it[KEY_STRENGTH_POSES] = count.coerceIn(
-                YogaRules.MIN_POSES_PER_DAY,
-                YogaRules.MAX_POSES_PER_DAY,
-            )
+            it[KEY_STRENGTH_POSES] = count.coerceIn(MIN_STRENGTH_PER_ROUND, MAX_STRENGTH_PER_ROUND)
         }
     }
 
     suspend fun setStrengthDuration(sec: Int) {
         store.edit { it[KEY_STRENGTH_DURATION] = sec.coerceIn(MIN_DURATION, MAX_DURATION) }
+    }
+
+    suspend fun setStrengthRounds(rounds: Int) {
+        store.edit {
+            it[KEY_STRENGTH_ROUNDS] = rounds.coerceIn(MIN_STRENGTH_ROUNDS, MAX_STRENGTH_ROUNDS)
+        }
+    }
+
+    suspend fun setStrengthRoundRest(sec: Int) {
+        store.edit {
+            it[KEY_STRENGTH_ROUND_REST] = sec.coerceIn(
+                MIN_STRENGTH_ROUND_REST_SEC,
+                MAX_STRENGTH_ROUND_REST_SEC,
+            )
+        }
+    }
+
+    suspend fun setStrengthPauseBetween(sec: Int) {
+        store.edit {
+            it[KEY_STRENGTH_PAUSE] = sec.coerceIn(MIN_STRENGTH_PAUSE_SEC, MAX_STRENGTH_PAUSE_SEC)
+        }
     }
 
     suspend fun setPauseBetweenSec(sec: Int) {
@@ -201,12 +246,16 @@ class SettingsDataStore @Inject constructor(
         private val KEY_ONBOARDING_SHOWN = booleanPreferencesKey("onboarding_shown")
         private val KEY_LEVEL = stringPreferencesKey("level")
         private val KEY_AUDIO_MODE = stringPreferencesKey("audio_mode")
+        private val KEY_POSE_SPEECH_MODE = stringPreferencesKey("pose_speech_mode")
         private val KEY_GLOBAL_DURATION = intPreferencesKey("global_duration")
         private val KEY_POSES_PER_DAY = intPreferencesKey("poses_per_day")
         private val KEY_WEIGHT_LOSS_POSES = intPreferencesKey("weight_loss_poses_count")
         private val KEY_WEIGHT_LOSS_DURATION = intPreferencesKey("weight_loss_duration_sec")
         private val KEY_STRENGTH_POSES = intPreferencesKey("strength_poses_count")
         private val KEY_STRENGTH_DURATION = intPreferencesKey("strength_duration_sec")
+        private val KEY_STRENGTH_ROUNDS = intPreferencesKey("strength_rounds")
+        private val KEY_STRENGTH_ROUND_REST = intPreferencesKey("strength_round_rest_sec")
+        private val KEY_STRENGTH_PAUSE = intPreferencesKey("strength_pause_between_sec")
         private val KEY_PAUSE_BETWEEN = intPreferencesKey("pause_between_sec")
         private val KEY_AUDIO_PACK_ENABLED = booleanPreferencesKey("audio_pack_enabled")
         private val KEY_MELODY = stringPreferencesKey("practice_melody")
@@ -215,8 +264,19 @@ class SettingsDataStore @Inject constructor(
         const val DEFAULT_GLOBAL_DURATION = 45
         const val DEFAULT_WEIGHT_LOSS_POSES = 15
         const val DEFAULT_WEIGHT_LOSS_DURATION = 45
-        const val DEFAULT_STRENGTH_POSES = 15
+        const val DEFAULT_STRENGTH_POSES = 6
         const val DEFAULT_STRENGTH_DURATION = 40
+        const val DEFAULT_STRENGTH_ROUNDS = 2
+        const val DEFAULT_STRENGTH_ROUND_REST_SEC = 90
+        const val DEFAULT_STRENGTH_PAUSE_SEC = 45
+        const val MIN_STRENGTH_PER_ROUND = 3
+        const val MAX_STRENGTH_PER_ROUND = 6
+        const val MIN_STRENGTH_ROUNDS = 2
+        const val MAX_STRENGTH_ROUNDS = 3
+        const val MIN_STRENGTH_ROUND_REST_SEC = 60
+        const val MAX_STRENGTH_ROUND_REST_SEC = 120
+        const val MIN_STRENGTH_PAUSE_SEC = 30
+        const val MAX_STRENGTH_PAUSE_SEC = 60
         const val MIN_DURATION = 10
         const val MAX_DURATION = 300
     }
@@ -226,18 +286,18 @@ class SettingsDataStore @Inject constructor(
  * Voice narration mode: Off or one of 3 distinct Russian male voice profiles.
  */
 enum class AudioMode(
-    val bundledPitch: Float,
-    val bundledSpeed: Float,
+    /** Subfolder under `assets/voice_ru/` with pre-rendered neural clips. */
+    val voiceAssetDir: String,
     val ttsPitch: Float,
     val ttsRate: Float,
 ) {
-    Off(1.0f, 1.0f, 1.0f, 1.0f),
-    /** Мужской 1 — спокойный баритон (по умолчанию). */
-    Male1(bundledPitch = 1.00f, bundledSpeed = 1.00f, ttsPitch = 0.78f, ttsRate = 0.92f),
-    /** Мужской 2 — глубокий бас (наставник). */
-    Male2(bundledPitch = 0.87f, bundledSpeed = 0.94f, ttsPitch = 0.64f, ttsRate = 0.86f),
+    Off("", 1.0f, 1.0f),
+    /** Мужской 1 — спокойный нейросетевой баритон (Dmitry, по умолчанию). */
+    Male1("male1", 0.88f, 0.94f),
+    /** Мужской 2 — глубже и медленнее (наставник). */
+    Male2("male2", 0.78f, 0.88f),
     /** Мужской 3 — бодрый тренер. */
-    Male3(bundledPitch = 1.11f, bundledSpeed = 1.06f, ttsPitch = 0.90f, ttsRate = 1.02f),
+    Male3("male3", 0.96f, 1.04f),
     ;
 
     companion object {
