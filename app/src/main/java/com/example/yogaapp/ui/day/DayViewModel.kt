@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.yogaapp.data.datastore.SettingsDataStore
 import com.example.yogaapp.domain.model.DayPoseEntry
 import com.example.yogaapp.domain.model.PoseSide
+import com.example.yogaapp.domain.model.StrengthLibrary
 import com.example.yogaapp.domain.model.WorkoutBlocks
 import com.example.yogaapp.domain.model.YogaDay
 import com.example.yogaapp.domain.model.YogaPose
+import com.example.yogaapp.domain.model.YogaRules
 import com.example.yogaapp.domain.repository.YogaRepository
 import com.example.yogaapp.domain.util.AppDispatchers
 import com.example.yogaapp.domain.util.AppError
@@ -43,7 +45,35 @@ class DayViewModel @Inject constructor(
 
     init {
         loadDay()
+        observeBlockDuration()
         observeSwapResult(handle)
+    }
+
+    private fun observeBlockDuration() {
+        viewModelScope.launch {
+            blockDurationFlow().collect { sec ->
+                val state = _uiState.value as? DayUiState.Content ?: return@collect
+                if (state.globalDurationSec == sec) return@collect
+                val cleared = state.day.copy(
+                    poses = state.day.poses.map { entry ->
+                        if (entry.poseId == StrengthLibrary.ROUND_REST_ID) {
+                            entry
+                        } else {
+                            entry.copy(durationOverrideSec = null)
+                        }
+                    },
+                )
+                currentDay = cleared
+                _uiState.value = state.copy(day = cleared, globalDurationSec = sec)
+                persistDay(cleared)
+            }
+        }
+    }
+
+    private fun blockDurationFlow() = when (dayId) {
+        WorkoutBlocks.WEIGHT_LOSS_ID -> settingsDataStore.weightLossDurationSec
+        WorkoutBlocks.STRENGTH_ID -> settingsDataStore.strengthDurationSec
+        else -> settingsDataStore.globalDurationSec
     }
 
     private fun loadDay() {
@@ -233,8 +263,12 @@ sealed interface DayUiState {
     ) : DayUiState {
         val totalDurationSec: Int
             get() = day.poses.sumOf { e ->
-                e.durationOverrideSec
-                    ?: globalDurationSec
+                YogaRules.exerciseDurationSec(
+                    poseId = e.poseId,
+                    durationOverrideSec = e.durationOverrideSec,
+                    blockDurationSec = globalDurationSec,
+                    poseDefaultSec = poseMap[e.poseId]?.defaultDurationSec ?: globalDurationSec,
+                )
             }
     }
     data class Error(val messageRes: Int) : DayUiState

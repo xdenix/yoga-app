@@ -11,20 +11,25 @@ object WorkoutBlocks {
     const val WEIGHT_LOSS_ID = "block-weight-loss"
     const val STRENGTH_ID = "block-strength"
 
-    /** Йога-последовательность с акцентом на жиросжигание / динамику. */
+    /**
+     * Динамический комплекс на похудение: разминка → стул и воины →
+     * силовые → скрутка → шавасана. Более короткий список — начало того же комплекса.
+     */
     private val weightLossPoseIds = listOf(
         "marjaryasana_bitilasana",
         "adho_mukha_svanasana",
+        "phalakasana",
+        "bhujangasana",
         "utkatasana",
         "virabhadrasana_1",
         "virabhadrasana_2",
-        "utthita_trikonasana",
         "anjaneyasana",
-        "phalakasana",
-        "chaturanga",
+        "utthita_trikonasana",
         "navasana",
         "vasisthasana",
         "setu_bandhasana",
+        "urdhva_mukha_svanasana",
+        "chaturanga",
         "ardha_matsyendrasana",
         "balasana",
         "savasana",
@@ -50,14 +55,13 @@ object WorkoutBlocks {
         posesCount: Int = SettingsDataStore.DEFAULT_WEIGHT_LOSS_POSES,
     ): YogaDay {
         val base = weightLossPoseIds.mapNotNull { PoseLibrary.byId(it) }
-        val allEntries = YogaRules.toDayEntries(base)
         val count = posesCount.coerceIn(YogaRules.MIN_POSES_PER_DAY, YogaRules.MAX_POSES_PER_DAY)
-        val entries = sliceOrRepeatEntries(allEntries, count, keepLast = true)
+        val selected = YogaRules.selectComplex(base, count)
         return YogaDay(
             id = WEIGHT_LOSS_ID,
             dayNumber = 0,
             title = "Похудение · йога",
-            poses = entries,
+            poses = YogaRules.toDayEntries(selected),
             isCustom = true,
         )
     }
@@ -108,37 +112,6 @@ object WorkoutBlocks {
             poses = built,
             isCustom = true,
         )
-    }
-
-    private fun sliceOrRepeatEntries(
-        source: List<DayPoseEntry>,
-        targetCount: Int,
-        keepLast: Boolean,
-    ): List<DayPoseEntry> {
-        if (source.isEmpty()) return emptyList()
-        val picked = when {
-            targetCount == source.size -> source
-            targetCount < source.size -> {
-                if (keepLast && targetCount >= 2) {
-                    source.take(targetCount - 1) + source.last()
-                } else {
-                    source.take(targetCount)
-                }
-            }
-            else -> {
-                val pool = if (keepLast && source.size >= 2) source.dropLast(1) else source
-                val bodyTarget = if (keepLast) targetCount - 1 else targetCount
-                val list = ArrayList<DayPoseEntry>(targetCount)
-                var i = 0
-                while (list.size < bodyTarget) {
-                    list.add(pool[i % pool.size])
-                    i++
-                }
-                if (keepLast) list.add(source.last())
-                list
-            }
-        }
-        return picked.mapIndexed { idx, e -> e.copy(orderIndex = idx) }
     }
 
     fun allBlocks(): List<YogaDay> = listOf(weightLossDay(), strengthDay())

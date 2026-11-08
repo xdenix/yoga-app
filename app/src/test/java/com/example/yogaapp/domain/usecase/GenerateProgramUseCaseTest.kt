@@ -74,6 +74,27 @@ class GenerateProgramUseCaseTest {
     }
 
     @Test
+    fun `should be stable and grow as a prefix when the pose count increases`() {
+        val level = YogaLevel.Beginner
+        val first = useCase(level, posesPerDay = 8)
+        val second = useCase(level, posesPerDay = 8)
+        assertEquals(first, second)
+        val shorter = useCase(level, posesPerDay = 5).days.first()
+        val longer = useCase(level, posesPerDay = 12).days.first()
+        val shortBody = shorter.poses.dropLast(1).map { it.poseId to it.side }
+        val longBody = longer.poses.dropLast(1).map { it.poseId to it.side }
+        assertEquals(shortBody, longBody.take(shortBody.size))
+        assertEquals("savasana", shorter.poses.last().poseId)
+        assertEquals("savasana", longer.poses.last().poseId)
+    }
+
+    @Test
+    fun `should keep a different complex on the next day instead of reshuffling`() {
+        val program = useCase(YogaLevel.Beginner, posesPerDay = 10)
+        assertTrue(program.days[0].poses.map { it.poseId } != program.days[1].poses.map { it.poseId })
+    }
+
+    @Test
     fun `should follow curated plan order not random shuffle`() {
         val program = useCase(YogaLevel.Beginner, posesPerDay = 10)
         val day1 = program.days.first()

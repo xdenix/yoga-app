@@ -20,6 +20,7 @@ import com.example.yogaapp.domain.util.AppDispatchers
 import com.example.yogaapp.domain.util.AppError
 import com.example.yogaapp.domain.util.ErrorKind
 import com.example.yogaapp.domain.util.Result
+import com.example.yogaapp.domain.util.RuSpeech
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -187,6 +188,13 @@ class SessionViewModel @Inject constructor(
                 if (!wasRestPause && timerState.isPause) {
                     audioPlayer.playGong()
                     lastCountdownSec = -1
+                    val next = timerState.poses.getOrNull(timerState.currentIndex + 1)
+                    if (next != null) {
+                        val nextName = poseForSpeech(next.pose, next.entry.side).ruName
+                        audioPlayer.speakPlain(
+                            RuSpeech.restAnnouncement(timerState.remaining, nextName),
+                        )
+                    }
                 }
                 if (!wasFinished && timerState.isFinished) {
                     audioPlayer.playGong()

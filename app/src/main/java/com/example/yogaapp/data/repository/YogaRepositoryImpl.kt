@@ -84,15 +84,22 @@ class YogaRepositoryImpl @Inject constructor(
 
     override suspend fun createProgram(level: YogaLevel, posesPerDay: Int): YogaProgram {
         val generated = generateProgram(level, posesPerDay)
+        val existing = programDao.getProgram()
+        val keptDay = existing?.currentDay?.coerceIn(1, com.example.yogaapp.domain.model.YogaRules.PROGRAM_DAYS) ?: 1
+        val previousDays = if (existing == null) {
+            emptyMap()
+        } else {
+            dayDao.observeByProgram(PROGRAM_ID).first().associateBy { it.day.id }
+        }
         programDao.upsertProgram(
             ProgramEntity(
                 id = PROGRAM_ID,
                 levelName = level.name,
-                currentDay = 1,
+                currentDay = keptDay,
             ),
         )
-        // Clear any prior program days (when the user re-creates with a different level).
         generated.days.forEach { day ->
+            val skipped = previousDays[day.id]?.day?.isSkipped ?: false
             dayDao.replaceDayAndEntries(
                 day = DayEntity(
                     id = day.id,
@@ -100,12 +107,16 @@ class YogaRepositoryImpl @Inject constructor(
                     dayNumber = day.dayNumber,
                     title = day.title,
                     isCustom = false,
-                    isSkipped = false,
+                    isSkipped = skipped,
                 ),
                 entries = day.poses.map { DayPoseEntryEntity.fromDomain(day.id, it) },
             )
         }
-        return generated
+        return generated.copy(currentDay = keptDay)
+    }
+
+    override suspend fun clearExerciseDurationOverrides() {
+        dayDao.clearExerciseDurationOverrides(com.example.yogaapp.domain.model.StrengthLibrary.ROUND_REST_ID)
     }
 
     override suspend fun updateProgramDay(day: YogaDay) {

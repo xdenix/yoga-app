@@ -11,6 +11,7 @@ import com.example.yogaapp.data.datastore.PoseSpeechMode
 import com.example.yogaapp.data.datastore.SettingsDataStore
 import com.example.yogaapp.data.datastore.ThemeMode
 import com.example.yogaapp.domain.model.YogaRules
+import com.example.yogaapp.domain.repository.YogaRepository
 import com.example.yogaapp.domain.usecase.CreateProgramUseCase
 import com.example.yogaapp.domain.usecase.ResetProgressUseCase
 import com.example.yogaapp.domain.util.AppDispatchers
@@ -37,6 +38,7 @@ class SettingsViewModel @Inject constructor(
     private val melodyPlayer: PracticeMelodyPlayer,
     private val resetProgressUseCase: ResetProgressUseCase,
     private val createProgram: CreateProgramUseCase,
+    private val repository: YogaRepository,
     private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
@@ -204,7 +206,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setGlobalDuration(sec: Int) {
-        viewModelScope.launch { settingsDataStore.setGlobalDuration(sec) }
+        viewModelScope.launch(dispatchers.io) {
+            settingsDataStore.setGlobalDuration(sec)
+            repository.clearExerciseDurationOverrides()
+        }
     }
 
     fun setPosesPerDay(count: Int) {

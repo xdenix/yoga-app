@@ -105,14 +105,14 @@ class TtsPoseAudioPlayer @Inject constructor(
         }
     }
 
-    private suspend fun speakTts(mode: AudioMode, text: String) {
+    private suspend fun speakTts(mode: AudioMode, text: String, utteranceId: String = UUID.randomUUID().toString()) {
         withContext(Dispatchers.Main) {
             val engine = tts ?: return@withContext
             ensureReady(engine, mode)
             val params = Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
             }
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, UUID.randomUUID().toString())
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
         }
     }
 
@@ -135,14 +135,14 @@ class TtsPoseAudioPlayer @Inject constructor(
         }
 
         val word = COUNTDOWN_RU[secondsLeft] ?: secondsLeft.toString()
-        withContext(Dispatchers.Main) {
-            val engine = tts ?: return@withContext
-            ensureReady(engine, mode)
-            val params = Bundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
-            }
-            engine.speak(word, TextToSpeech.QUEUE_FLUSH, params, "countdown-$secondsLeft")
-        }
+        speakTts(mode, word, "countdown-$secondsLeft")
+    }
+
+    override suspend fun speakPlain(text: String) {
+        if (text.isBlank()) return
+        val mode = settingsDataStore.audioMode.first()
+        if (mode == AudioMode.Off) return
+        speakTts(mode, text, "plain-${text.hashCode()}")
     }
 
     override fun stop() {

@@ -34,13 +34,16 @@ class SessionTimerUseCase @Inject constructor(
         cancel()
         this.pauseBetweenSec = pauseBetweenSec.coerceIn(YogaRules.MIN_PAUSE_SEC, YogaRules.MAX_PAUSE_SEC)
         val entries = poses.mapIndexed { idx, (pose, entry) ->
-            val duration = entry.durationOverrideSec
-                ?: globalDurationSec
-                ?: pose.defaultDurationSec
+            val duration = YogaRules.exerciseDurationSec(
+                poseId = entry.poseId,
+                durationOverrideSec = entry.durationOverrideSec,
+                blockDurationSec = globalDurationSec,
+                poseDefaultSec = pose.defaultDurationSec,
+            )
             SessionPose(
                 pose = pose,
                 entry = entry,
-                durationSec = duration.coerceIn(YogaRules.MIN_DURATION_SEC, YogaRules.MAX_DURATION_SEC),
+                durationSec = duration,
                 index = idx,
             )
         }

@@ -116,6 +116,52 @@ object YogaRules {
     fun slotCost(pose: YogaPose): Int = if (pose.bilateral) 2 else 1
 
     /**
+     * Takes a pedagogical sequence in order, up to [slotLimit] slots after
+     * left/right expansion. Does not skip ahead and does not reshuffle:
+     * a shorter limit is always a prefix of a longer one, and [savasana] stays last.
+     */
+    fun selectComplex(poses: List<YogaPose>, slotLimit: Int): List<YogaPose> {
+        if (poses.isEmpty() || slotLimit <= 0) return emptyList()
+        val rest = poses.lastOrNull { it.id == "savasana" }
+            ?: poses.lastOrNull { BodyFocus.Rest in it.focuses }
+        val body = if (rest == null) poses else poses.filter { it.id != rest.id }
+        val bodyLimit = if (rest != null) (slotLimit - 1).coerceAtLeast(0) else slotLimit
+        val chosen = mutableListOf<YogaPose>()
+        var slots = 0
+        for (pose in body) {
+            val cost = slotCost(pose)
+            if (slots + cost > bodyLimit) break
+            chosen += pose
+            slots += cost
+        }
+        return if (rest != null) chosen + rest else chosen
+    }
+
+    /**
+     * Duration of one exercise.
+     * The block setting wins over the catalog default.
+     * A per-pose override wins over the block setting until that setting changes
+     * (the change clears overrides). Round rest between strength rounds keeps its own time.
+     */
+    fun exerciseDurationSec(
+        poseId: String,
+        durationOverrideSec: Int?,
+        blockDurationSec: Int?,
+        poseDefaultSec: Int,
+    ): Int {
+        val raw = if (poseId == StrengthLibrary.ROUND_REST_ID) {
+            durationOverrideSec ?: poseDefaultSec
+        } else {
+            // The block setting is the duration of every exercise.
+            // A value equal to the catalog default is not a user edit, so it must not
+            // hide a later change of the block setting.
+            val override = durationOverrideSec?.takeUnless { it == poseDefaultSec }
+            override ?: blockDurationSec ?: poseDefaultSec
+        }
+        return raw.coerceIn(MIN_DURATION_SEC, MAX_DURATION_SEC)
+    }
+
+    /**
      * Expands poses into day entries: bilateral asanas become Right then Left;
      * [orderIndex] is reassigned 0..n-1.
      */

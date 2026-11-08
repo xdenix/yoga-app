@@ -228,7 +228,12 @@ private fun PoseCard(
 ) {
     val cd = stringResource(R.string.cd_pose_card_template, pose.ruName)
     val reorderCd = stringResource(R.string.cd_reorder)
-    val currentDuration = entry.durationOverrideSec ?: globalDurationSec
+    val currentDuration = YogaRules.exerciseDurationSec(
+        poseId = entry.poseId,
+        durationOverrideSec = entry.durationOverrideSec,
+        blockDurationSec = globalDurationSec,
+        poseDefaultSec = pose.defaultDurationSec,
+    )
     Card(
         modifier = Modifier
             .fillMaxWidth()

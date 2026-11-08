@@ -32,6 +32,9 @@ interface YogaRepository {
         posesPerDay: Int = com.example.yogaapp.domain.model.YogaRules.DEFAULT_POSES_PER_DAY,
     ): YogaProgram
     suspend fun updateProgramDay(day: YogaDay)
+
+    /** Drops per-pose duration edits so the block setting applies to every exercise. */
+    suspend fun clearExerciseDurationOverrides()
     suspend fun setCurrentDay(dayNumber: Int)
     suspend fun skipDay(dayNumber: Int, autoShift: Boolean)
 

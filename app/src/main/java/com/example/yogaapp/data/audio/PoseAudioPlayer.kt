@@ -28,6 +28,12 @@ interface PoseAudioPlayer {
      */
     suspend fun speakCountdown(secondsLeft: Int)
 
+    /**
+     * Speak an arbitrary phrase with the same voice profile as [speakCountdown].
+     * No-op when voice mode is Off.
+     */
+    suspend fun speakPlain(text: String)
+
     /** Stop any in-flight playback immediately. */
     fun stop()
 

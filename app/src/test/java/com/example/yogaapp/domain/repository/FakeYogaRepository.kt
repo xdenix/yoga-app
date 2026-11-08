@@ -48,6 +48,23 @@ class FakeYogaRepository(
         return generated
     }
 
+    override suspend fun clearExerciseDurationOverrides() {
+        val program = _program.value ?: return
+        _program.value = program.copy(
+            days = program.days.map { day ->
+                day.copy(
+                    poses = day.poses.map { entry ->
+                        if (entry.poseId == com.example.yogaapp.domain.model.StrengthLibrary.ROUND_REST_ID) {
+                            entry
+                        } else {
+                            entry.copy(durationOverrideSec = null)
+                        }
+                    },
+                )
+            },
+        )
+    }
+
     override suspend fun updateProgramDay(day: YogaDay) {
         val program = _program.value ?: return
         val newDays = program.days.map { if (it.id == day.id) day else it }
