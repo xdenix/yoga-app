@@ -96,7 +96,7 @@ object YogaRules {
 
     const val MIN_POSES_PER_DAY = 3
     const val MAX_POSES_PER_DAY = 20
-    const val DEFAULT_POSES_PER_DAY = 10
+    const val DEFAULT_POSES_PER_DAY = 15
 
     const val MIN_PAUSE_SEC = 0
     const val MAX_PAUSE_SEC = 120

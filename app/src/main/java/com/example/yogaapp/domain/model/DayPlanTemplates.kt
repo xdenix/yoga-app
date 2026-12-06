@@ -1,238 +1,146 @@
 package com.example.yogaapp.domain.model
 
 /**
- * 30-дневные комплексы в педагогическом порядке.
+ * 30-дневная программа для начинающего.
  *
- * Опора — схема «30 Days of Yoga» (Darebee) и обычный порядок хатха-класса:
- * разминка → пик (стоя / солнце / пол / кор) → шавасана.
- * Неделя 1 — только базовые асаны. Со 2-й недели средний и продвинутый уровни
- * добавляют позы в тот же порядок, а не в случайный набор.
- * Короткий день — всегда начало того же комплекса, что и длинный.
+ * 12 строк практики: разминка → стоячие → связка → планка → связка → лодка →
+ * скрутка (в полный день) → связка → пол → шавасана.
+ * Правая и левая стороны одной асаны — одна строка, в сессии два слота с одной дозировкой.
+ * Полный день — пн, ср, пт, вс; облегчённый — вт, чт; восстановление — сб.
+ * День 29 повторяет полный день 4-й недели, день 30 закрывает цикл восстановлением.
+ * Планка и лодка есть в каждый день; их секунды растут по неделям не больше чем на 15%.
  */
 object DayPlanTemplates {
 
+    const val PLANK_ID = "phalakasana"
+    const val BOAT_ID = "navasana"
+
+    /** Длительности, которые нельзя сбрасывать вместе с общей настройкой блока. */
+    val timedCoreIds = setOf(PLANK_ID, BOAT_ID)
+
+    data class Step(val poseId: String, val keep: Int)
+
     data class Plan(
         val titleRu: String,
-        val poseIds: List<String>,
+        val steps: List<Step>,
+        val plankSec: Int,
+        val boatSec: Int,
     )
 
-    private enum class Kind(val titleRu: String) {
-        Standing("Утренние основы"),
-        Floor("Пол и позвоночник"),
-        Sun("Приветствие солнцу"),
-        Restore("Восстановление"),
-        Core("Корпус и устойчивость"),
-        Warriors("Воины и баланс"),
-        Soft("Мягкое восстановление"),
-    }
+    enum class Load { Full, Light, Recovery }
 
-    /** Фиксированный порядок базовых асан: разминка, стоячие, пол, расслабление. */
-    private val beginnerSyllabus = listOf(
-        "tadasana",
-        "marjaryasana_bitilasana",
-        "balasana",
-        "adho_mukha_svanasana",
-        "bhujangasana",
-        "urdhva_mukha_svanasana",
-        "sphinx",
-        "setu_bandhasana",
-        "vajrasana",
-        "sukhasana",
-        "virabhadrasana_1",
-        "virabhadrasana_2",
-        "utthita_trikonasana",
-        "anjaneyasana",
-        "vrksasana",
-    )
-
-    private val intermediateSyllabus = listOf(
-        "utkatasana",
-        "phalakasana",
-        "navasana",
-        "paschimottanasana",
-        "ardha_matsyendrasana",
-        "janu_sirsasana",
-        "baddha_konasana",
-        "viparita_karani",
-        "ustrasana",
-        "salabhasana",
-        "dhanurasana",
-        "virabhadrasana_3",
-        "ardha_chandrasana",
-        "vasisthasana",
-        "prasarita_padottanasana",
-        "marichyasana",
-    )
-
-    private val advancedSyllabus = listOf(
-        "chaturanga",
-        "bakasana",
-        "urdhva_dhanurasana",
-        "halasana",
-        "sarvangasana",
-        "sirsasana",
-        "pincha_mayurasana",
-        "kapotasana",
-        "eka_pada_rajakapotasana",
-        "mayurasana",
-    )
-
-    /** Первые 4 позы каждого комплекса — симметричная разминка (по 1 слоту). */
-    private val themes: Map<Kind, List<String>> = mapOf(
-        Kind.Standing to listOf(
-            "tadasana",
-            "marjaryasana_bitilasana",
-            "adho_mukha_svanasana",
-            "bhujangasana",
-            "virabhadrasana_2",
-            "utthita_trikonasana",
-            "balasana",
-            "vrksasana",
-            "anjaneyasana",
-            "setu_bandhasana",
-            "sukhasana",
-        ),
-        Kind.Floor to listOf(
-            "vajrasana",
-            "marjaryasana_bitilasana",
-            "balasana",
-            "sphinx",
-            "bhujangasana",
-            "setu_bandhasana",
-            "sukhasana",
-            "urdhva_mukha_svanasana",
-            "tadasana",
-            "adho_mukha_svanasana",
-        ),
-        Kind.Sun to listOf(
-            "tadasana",
-            "adho_mukha_svanasana",
-            "bhujangasana",
-            "urdhva_mukha_svanasana",
-            "balasana",
-            "anjaneyasana",
-            "virabhadrasana_1",
-            "virabhadrasana_2",
-            "setu_bandhasana",
-            "marjaryasana_bitilasana",
-        ),
-        Kind.Restore to listOf(
-            "sukhasana",
-            "balasana",
-            "marjaryasana_bitilasana",
-            "sphinx",
-            "setu_bandhasana",
-            "vajrasana",
-            "bhujangasana",
-            "tadasana",
-            "urdhva_mukha_svanasana",
-            "adho_mukha_svanasana",
-        ),
-        Kind.Core to listOf(
-            "tadasana",
-            "setu_bandhasana",
-            "bhujangasana",
-            "balasana",
-            "marjaryasana_bitilasana",
-            "adho_mukha_svanasana",
-            "sphinx",
-            "vajrasana",
-            "sukhasana",
-            "urdhva_mukha_svanasana",
-        ),
-        Kind.Warriors to listOf(
-            "tadasana",
-            "balasana",
-            "setu_bandhasana",
-            "bhujangasana",
-            "virabhadrasana_1",
-            "virabhadrasana_2",
-            "utthita_trikonasana",
-            "vrksasana",
-            "anjaneyasana",
-            "sukhasana",
-        ),
-        Kind.Soft to listOf(
-            "balasana",
-            "sukhasana",
-            "sphinx",
-            "setu_bandhasana",
-            "vajrasana",
-            "marjaryasana_bitilasana",
-            "bhujangasana",
-            "tadasana",
-            "adho_mukha_svanasana",
-            "urdhva_mukha_svanasana",
-        ),
-    )
-
-    private val weekRhythm = listOf(
-        Kind.Standing,
-        Kind.Floor,
-        Kind.Sun,
-        Kind.Restore,
-        Kind.Core,
-        Kind.Warriors,
-        Kind.Soft,
-    )
-
+    @Suppress("UNUSED_PARAMETER")
     fun planForDay(level: YogaLevel, dayNum: Int): Plan {
         val safeDay = dayNum.coerceIn(1, YogaRules.PROGRAM_DAYS)
-        val kind = when (safeDay) {
-            29 -> Kind.Standing
-            30 -> Kind.Soft
-            else -> weekRhythm[(safeDay - 1) % weekRhythm.size]
-        }
-        val week = (safeDay - 1) / weekRhythm.size
+        val load = loadOf(safeDay)
+        val week = weekIndex(safeDay)
         val title = when (safeDay) {
-            1 -> "Утренние основы"
             29 -> "Полная практика"
             30 -> "Закрытие"
-            else -> if (week == 0) kind.titleRu else "${kind.titleRu} · неделя ${week + 1}"
+            else -> {
+                val name = when (load) {
+                    Load.Full -> "Полный день"
+                    Load.Light -> "Облегчённый день"
+                    Load.Recovery -> "Восстановление"
+                }
+                "$name · неделя ${week + 1}"
+            }
         }
-        return Plan(titleRu = title, poseIds = poseIds(kind, week, level, safeDay))
+        return Plan(
+            titleRu = title,
+            steps = steps(safeDay, load),
+            plankSec = seconds(PLANK_SECONDS, load, week),
+            boatSec = seconds(BOAT_SECONDS, load, week),
+        )
     }
 
-    private fun poseIds(kind: Kind, week: Int, level: YogaLevel, dayNum: Int): List<String> {
-        val theme = themes.getValue(kind)
-        val head = theme.take(WARMUP_POSES)
-        val tail = rotate(theme.drop(WARMUP_POSES), week)
-        val peak = buildList {
-            if (dayNum > 7 && level != YogaLevel.Beginner) add(intermediatePeak(kind))
-            if (dayNum > 15 && level == YogaLevel.Advanced) add(advancedPeak(kind))
+    /**
+     * Укладывает день в [slotLimit] слотов после раскрытия правой и левой сторон.
+     * Сначала убираются необязательные позы с конца, затем связки.
+     * Планка, лодка и шавасана остаются, пока хватает слотов.
+     */
+    fun fit(steps: List<Step>, slotLimit: Int, cost: (String) -> Int): List<String> {
+        if (slotLimit <= 0 || steps.isEmpty()) return emptyList()
+        val selected = steps.toMutableList()
+        fun total() = selected.sumOf { cost(it.poseId) }
+        while (total() > slotLimit) {
+            if (removeLast(selected) { it.keep == 0 }) continue
+            if (removeFirst(selected) { it.keep == 1 }) continue
+            if (removeLast(selected) { it.poseId == "savasana" }) continue
+            break
         }
-        val ordered = LinkedHashSet<String>()
-        ordered += head
-        ordered += peak
-        ordered += tail
-        ordered += beginnerSyllabus
-        if (dayNum > 7 && level != YogaLevel.Beginner) ordered += intermediateSyllabus
-        if (dayNum > 15 && level == YogaLevel.Advanced) ordered += advancedSyllabus
-        ordered -= "savasana"
-        return ordered.toList()
+        return selected.map { it.poseId }
     }
 
-    /** Одна новая поза недели — в середину класса, после разминки. */
-    private fun intermediatePeak(kind: Kind): String = when (kind) {
-        Kind.Standing, Kind.Warriors, Kind.Sun -> "utkatasana"
-        Kind.Floor, Kind.Soft -> "paschimottanasana"
-        Kind.Core -> "navasana"
-        Kind.Restore -> "viparita_karani"
+    fun loadOf(dayNum: Int): Load = when {
+        dayNum == 30 -> Load.Recovery
+        else -> when ((dayNum - 1) % 7) {
+            1, 3 -> Load.Light
+            5 -> Load.Recovery
+            else -> Load.Full
+        }
     }
 
-    private fun advancedPeak(kind: Kind): String = when (kind) {
-        Kind.Standing, Kind.Warriors, Kind.Sun -> "chaturanga"
-        Kind.Floor -> "urdhva_dhanurasana"
-        Kind.Core -> "bakasana"
-        Kind.Restore, Kind.Soft -> "halasana"
+    /** 0..3. Дни 29–30 остаются на дозе четвёртой недели. */
+    fun weekIndex(dayNum: Int) = ((dayNum - 1) / 7).coerceIn(0, 3)
+
+    private fun steps(dayNum: Int, load: Load): List<Step> = buildList {
+        add(Step("marjaryasana_bitilasana", 0))
+        if (load == Load.Recovery) {
+            add(Step("balasana", 0))
+        } else {
+            add(Step("tadasana", 0))
+            standing(dayNum, load).forEach { add(Step(it, 0)) }
+        }
+        add(Step("adho_mukha_svanasana", 1))
+        add(Step(PLANK_ID, 2))
+        add(Step("balasana", 1))
+        add(Step(BOAT_ID, 2))
+        if (load == Load.Full) add(Step("ardha_matsyendrasana", 0))
+        add(Step("balasana", 1))
+        add(Step("setu_bandhasana", 0))
+        add(Step("savasana", 2))
     }
 
-    private fun rotate(ids: List<String>, week: Int): List<String> {
-        if (ids.isEmpty()) return ids
-        val shift = week.mod(ids.size)
-        if (shift == 0) return ids
-        return ids.drop(shift) + ids.take(shift)
+    private fun standing(dayNum: Int, load: Load): List<String> {
+        val full = load == Load.Full
+        return when ((dayNum - 1) % 7) {
+            0 -> listOf("virabhadrasana_2") + if (full) listOf("utthita_trikonasana") else emptyList()
+            1 -> listOf("anjaneyasana")
+            2 -> listOf("virabhadrasana_1") + if (full) listOf("anjaneyasana") else emptyList()
+            3 -> listOf("vrksasana")
+            4 -> listOf("virabhadrasana_2") + if (full) listOf("vrksasana") else emptyList()
+            6 -> listOf("virabhadrasana_1") + if (full) listOf("utthita_trikonasana") else emptyList()
+            else -> emptyList()
+        }
     }
 
-    private const val WARMUP_POSES = 4
+    private fun seconds(table: Map<Load, IntArray>, load: Load, week: Int): Int =
+        table.getValue(load)[week]
+
+    private fun removeLast(steps: MutableList<Step>, predicate: (Step) -> Boolean): Boolean {
+        val index = steps.indexOfLast(predicate)
+        if (index < 0) return false
+        steps.removeAt(index)
+        return true
+    }
+
+    private fun removeFirst(steps: MutableList<Step>, predicate: (Step) -> Boolean): Boolean {
+        val index = steps.indexOfFirst(predicate)
+        if (index < 0) return false
+        steps.removeAt(index)
+        return true
+    }
+
+    private val PLANK_SECONDS = mapOf(
+        Load.Full to intArrayOf(20, 23, 26, 29),
+        Load.Light to intArrayOf(15, 17, 19, 21),
+        Load.Recovery to intArrayOf(12, 13, 14, 16),
+    )
+
+    private val BOAT_SECONDS = mapOf(
+        Load.Full to intArrayOf(15, 17, 19, 21),
+        Load.Light to intArrayOf(12, 13, 14, 16),
+        Load.Recovery to intArrayOf(10, 11, 12, 13),
+    )
 }

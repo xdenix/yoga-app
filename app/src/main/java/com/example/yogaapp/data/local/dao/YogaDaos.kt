@@ -95,8 +95,8 @@ interface DayDao {
     @Query("UPDATE days SET isSkipped = :skipped WHERE id = :dayId")
     suspend fun setSkipped(dayId: String, skipped: Boolean)
 
-    @Query("UPDATE day_pose_entries SET durationOverrideSec = NULL WHERE poseId != :roundRestId")
-    suspend fun clearExerciseDurationOverrides(roundRestId: String)
+    @Query("UPDATE day_pose_entries SET durationOverrideSec = NULL WHERE poseId NOT IN (:keepPoseIds)")
+    suspend fun clearExerciseDurationOverrides(keepPoseIds: List<String>)
 
     @Transaction
     suspend fun replaceDayAndEntries(day: DayEntity, entries: List<DayPoseEntryEntity>) {

@@ -116,7 +116,13 @@ class YogaRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearExerciseDurationOverrides() {
-        dayDao.clearExerciseDurationOverrides(com.example.yogaapp.domain.model.StrengthLibrary.ROUND_REST_ID)
+        dayDao.clearExerciseDurationOverrides(
+            listOf(
+                com.example.yogaapp.domain.model.StrengthLibrary.ROUND_REST_ID,
+                com.example.yogaapp.domain.model.DayPlanTemplates.PLANK_ID,
+                com.example.yogaapp.domain.model.DayPlanTemplates.BOAT_ID,
+            ),
+        )
     }
 
     override suspend fun updateProgramDay(day: YogaDay) {

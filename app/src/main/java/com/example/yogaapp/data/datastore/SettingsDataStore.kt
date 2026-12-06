@@ -166,12 +166,20 @@ class SettingsDataStore @Inject constructor(
         p[KEY_EXERCISE_OVERRIDES_CLEARED] ?: false
     }
 
+    val planSequenceUpdated: Flow<Boolean> = store.data.map { p ->
+        p[KEY_PLAN_SEQUENCE] ?: false
+    }
+
     suspend fun setGlobalDuration(sec: Int) {
         store.edit { it[KEY_GLOBAL_DURATION] = sec.coerceIn(MIN_DURATION, MAX_DURATION) }
     }
 
     suspend fun setExerciseOverridesCleared() {
         store.edit { it[KEY_EXERCISE_OVERRIDES_CLEARED] = true }
+    }
+
+    suspend fun setPlanSequenceUpdated() {
+        store.edit { it[KEY_PLAN_SEQUENCE] = true }
     }
 
     suspend fun setPosesPerDay(count: Int) {
@@ -257,6 +265,7 @@ class SettingsDataStore @Inject constructor(
         private val KEY_POSE_SPEECH_MODE = stringPreferencesKey("pose_speech_mode")
         private val KEY_GLOBAL_DURATION = intPreferencesKey("global_duration")
         private val KEY_EXERCISE_OVERRIDES_CLEARED = booleanPreferencesKey("exercise_overrides_cleared_v2")
+        private val KEY_PLAN_SEQUENCE = booleanPreferencesKey("plan_sequence_v3")
         private val KEY_POSES_PER_DAY = intPreferencesKey("poses_per_day")
         private val KEY_WEIGHT_LOSS_POSES = intPreferencesKey("weight_loss_poses_count")
         private val KEY_WEIGHT_LOSS_DURATION = intPreferencesKey("weight_loss_duration_sec")

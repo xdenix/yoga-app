@@ -31,13 +31,16 @@ class GenerateProgramUseCaseTest {
     }
 
     @Test
-    fun `should give each day about the requested slot count by default 10`() {
-        val program = useCase(YogaLevel.Intermediate)
+    fun `should keep every day within the slot limit and include plank and boat`() {
+        val program = useCase(YogaLevel.Beginner)
         program.days.forEach { day ->
             assertTrue(
-                day.poses.size in (YogaRules.DEFAULT_POSES_PER_DAY - 1)..YogaRules.DEFAULT_POSES_PER_DAY,
+                day.poses.size <= YogaRules.DEFAULT_POSES_PER_DAY,
                 "Day ${day.dayNumber} has ${day.poses.size} slots",
             )
+            assertTrue(day.poses.any { it.poseId == "phalakasana" }, "Day ${day.dayNumber} missing plank")
+            assertTrue(day.poses.any { it.poseId == "navasana" }, "Day ${day.dayNumber} missing boat")
+            assertEquals("savasana", day.poses.last().poseId)
         }
     }
 
@@ -74,16 +77,16 @@ class GenerateProgramUseCaseTest {
     }
 
     @Test
-    fun `should be stable and grow as a prefix when the pose count increases`() {
+    fun `should be stable and keep the same order when the pose count increases`() {
         val level = YogaLevel.Beginner
         val first = useCase(level, posesPerDay = 8)
         val second = useCase(level, posesPerDay = 8)
         assertEquals(first, second)
         val shorter = useCase(level, posesPerDay = 5).days.first()
         val longer = useCase(level, posesPerDay = 12).days.first()
-        val shortBody = shorter.poses.dropLast(1).map { it.poseId to it.side }
-        val longBody = longer.poses.dropLast(1).map { it.poseId to it.side }
-        assertEquals(shortBody, longBody.take(shortBody.size))
+        assertTrue(isSubsequence(shorter.poses.map { it.poseId to it.side }, longer.poses.map { it.poseId to it.side }))
+        assertTrue(shorter.poses.any { it.poseId == "phalakasana" })
+        assertTrue(longer.poses.any { it.poseId == "navasana" })
         assertEquals("savasana", shorter.poses.last().poseId)
         assertEquals("savasana", longer.poses.last().poseId)
     }
@@ -98,7 +101,7 @@ class GenerateProgramUseCaseTest {
     fun `should follow curated plan order not random shuffle`() {
         val program = useCase(YogaLevel.Beginner, posesPerDay = 10)
         val day1 = program.days.first()
-        assertTrue(day1.title.contains("Утренние основы"), "Day 1 title was ${day1.title}")
+        assertTrue(day1.title.contains("Полный день"), "Day 1 title was ${day1.title}")
         // First non-rest body pose of morningBasics after filtering is cat-cow or child's.
         val firstId = day1.poses.first().poseId
         assertTrue(
@@ -129,14 +132,78 @@ class GenerateProgramUseCaseTest {
     }
 
     @Test
-    fun `should use only Beginner-level poses in the first 7 days`() {
+    fun `should keep week 1 free of advanced peaks`() {
+        val allowed = setOf("phalakasana", "navasana", "ardha_matsyendrasana")
         val program = useCase(YogaLevel.Advanced)
-        val firstWeek = program.days.take(7)
-        firstWeek.forEach { day ->
+        program.days.take(7).forEach { day ->
             day.poses.forEach { entry ->
                 val pose = PoseLibrary.byId(entry.poseId)
                 assertNotNull(pose)
-                assertEquals(YogaLevel.Beginner, pose!!.level, "Day ${day.dayNumber} has non-Beginner pose ${pose.id}")
+                assertTrue(
+                    pose!!.level == YogaLevel.Beginner || pose.id in allowed,
+                    "Day ${day.dayNumber} has ${pose.id}",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `should give plank and boat the same weekly dose on both sides and grow within 15 percent`() {
+        val program = useCase(YogaLevel.Beginner)
+        val plank = IntArray(30) { index ->
+            program.days[index].poses.first { it.poseId == "phalakasana" }.durationOverrideSec!!
+        }
+        val boat = IntArray(30) { index ->
+            program.days[index].poses.first { it.poseId == "navasana" }.durationOverrideSec!!
+        }
+        assertEquals(20, plank[0])
+        assertEquals(15, plank[1])
+        assertEquals(12, plank[5])
+        assertEquals(23, plank[7])
+        assertEquals(29, plank[28])
+        assertEquals(16, plank[29])
+        assertEquals(15, boat[0])
+        assertEquals(13, boat[29])
+        program.days.forEach { day ->
+            val sides = day.poses.filter { it.poseId in PoseLibrary.all.filter { pose -> pose.bilateral }.map { pose -> pose.id } }
+            sides.groupBy { it.poseId }.values.forEach { group ->
+                assertEquals(1, group.map { it.durationOverrideSec }.distinct().size)
+            }
+        }
+        for (day in 0 until 21) {
+            val next = day + 7
+            assertTrue(plank[next] >= plank[day] && plank[next] * 100 <= plank[day] * 115,
+                "Plank day ${day + 1} ${plank[day]} -> day ${next + 1} ${plank[next]}")
+            assertTrue(boat[next] >= boat[day] && boat[next] * 100 <= boat[day] * 115,
+                "Boat day ${day + 1} ${boat[day]} -> day ${next + 1} ${boat[next]}")
+        }
+    }
+
+    @Test
+    fun `should not jump from standing or a twist straight onto the back`() {
+        val standing = setOf(
+            "tadasana", "virabhadrasana_1", "virabhadrasana_2", "utthita_trikonasana",
+            "vrksasana", "anjaneyasana", "utkatasana",
+        )
+        val supine = setOf("setu_bandhasana", "savasana")
+        val plank = setOf("phalakasana", "chaturanga")
+        val twist = setOf("ardha_matsyendrasana")
+        val seated = setOf("navasana", "ardha_matsyendrasana")
+        val program = useCase(YogaLevel.Advanced)
+        program.days.forEach { day ->
+            day.poses.zipWithNext().forEach { (a, b) ->
+                assertTrue(
+                    a.poseId !in standing || b.poseId !in supine,
+                    "Day ${day.dayNumber}: ${a.poseId} -> ${b.poseId}",
+                )
+                assertTrue(
+                    a.poseId !in seated || b.poseId !in plank,
+                    "Day ${day.dayNumber}: ${a.poseId} -> ${b.poseId}",
+                )
+                assertTrue(
+                    a.poseId !in twist || (b.poseId !in supine && b.poseId !in standing && b.poseId !in plank),
+                    "Day ${day.dayNumber}: ${a.poseId} -> ${b.poseId}",
+                )
             }
         }
     }
@@ -151,6 +218,14 @@ class GenerateProgramUseCaseTest {
         val beginner = useCase(YogaLevel.Beginner)
         val advanced = useCase(YogaLevel.Advanced)
         assertTrue(beginner.days != advanced.days || beginner.level != advanced.level)
+    }
+
+    private fun isSubsequence(short: List<Pair<String, PoseSide>>, long: List<Pair<String, PoseSide>>): Boolean {
+        var index = 0
+        for (item in long) {
+            if (index < short.size && item == short[index]) index++
+        }
+        return index == short.size
     }
 
     @Test

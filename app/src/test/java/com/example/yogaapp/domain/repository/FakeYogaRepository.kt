@@ -54,11 +54,9 @@ class FakeYogaRepository(
             days = program.days.map { day ->
                 day.copy(
                     poses = day.poses.map { entry ->
-                        if (entry.poseId == com.example.yogaapp.domain.model.StrengthLibrary.ROUND_REST_ID) {
-                            entry
-                        } else {
-                            entry.copy(durationOverrideSec = null)
-                        }
+                        val keep = entry.poseId == com.example.yogaapp.domain.model.StrengthLibrary.ROUND_REST_ID ||
+                            entry.poseId in com.example.yogaapp.domain.model.DayPlanTemplates.timedCoreIds
+                        if (keep) entry else entry.copy(durationOverrideSec = null)
                     },
                 )
             },

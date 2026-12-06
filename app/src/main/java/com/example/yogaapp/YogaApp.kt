@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.yogaapp.data.audio.PoseAudioPlayer
 import com.example.yogaapp.data.datastore.SettingsDataStore
 import com.example.yogaapp.data.repository.YogaRepositoryImpl
+import com.example.yogaapp.domain.model.YogaRules
 import kotlinx.coroutines.flow.first
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,20 @@ class YogaApp : Application() {
                     settingsDataStore.setExerciseOverridesCleared()
                 }
             }.onFailure { Timber.e(it, "Failed to apply block exercise duration") }
+            runCatching {
+                if (!settingsDataStore.planSequenceUpdated.first()) {
+                    val level = settingsDataStore.chosenLevel.first()
+                    if (level != null && repository.getProgram() != null) {
+                        var count = settingsDataStore.posesPerDay.first()
+                        if (count == 10) {
+                            count = YogaRules.DEFAULT_POSES_PER_DAY
+                            settingsDataStore.setPosesPerDay(count)
+                        }
+                        repository.createProgram(level, count)
+                    }
+                    settingsDataStore.setPlanSequenceUpdated()
+                }
+            }.onFailure { Timber.e(it, "Failed to refresh the 30-day plan") }
         }
     }
 
